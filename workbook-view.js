@@ -58,8 +58,9 @@ export function updateWorkbookStatus(rendered,submissions){
  for(const [q,{status,button}] of rendered){
   const s=submissions.get(q);
   status.hidden=!s;
+  button.classList.toggle("submitted-button",!!s);
   status.textContent=s?(s.reviewStatus==="graded"?"نمره: "+s.score:s.reviewStatus==="revision"?"نیازمند اصلاح":"پاسخ ثبت شد؛ در انتظار تصحیح"):"";
-  button.textContent=s?"مشاهده یا جایگزینی پاسخ":"بارگذاری پاسخ";
+  button.textContent=s?"مشاهده پاسخ ثبت‌شده":"بارگذاری پاسخ";
   button.setAttribute("aria-label",button.textContent+" مسئله "+q);
  }
 }
