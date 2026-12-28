@@ -41,9 +41,9 @@ export function renderWorkbook(source,container,chapter,onOpen){
    if(tag==="div"&&n.classList.contains("answer-box")&&slots.has(n.dataset.submissionId)){
     const q=n.dataset.submissionId;
     const status=document.createElement("p"),button=document.createElement("button"),mount=document.createElement("div");
-    button.type="button";button.className="secondary";button.textContent="پاسخ، پیشرفت و یادداشت مسئله "+q;
+    button.type="button";button.className="secondary";button.textContent="بارگذاری پاسخ";button.setAttribute("aria-label","بارگذاری پاسخ مسئله "+q);
     button.addEventListener("click",()=>onOpen(q,mount));
-    status.className="muted small";e.append(status,button,mount);rendered.set(q,{status,mount,button});return e;
+    status.className="submission-status muted small";status.hidden=true;e.append(button,status,mount);rendered.set(q,{status,mount,button});return e;
    }
   }
   for(const child of n.childNodes){const c=copy(child);if(c)e.append(c);}
@@ -54,9 +54,12 @@ export function renderWorkbook(source,container,chapter,onOpen){
  container.replaceChildren(fragment);
  return rendered;
 }
-export function updateWorkbookStatus(rendered,progress,submissions){
- for(const [q,{status}] of rendered){
-  const p=progress.get(q),s=submissions.get(q);
-  status.textContent=[p?.solved?"حل شده":"هنوز حل‌شده علامت نخورده",s?(s.reviewStatus==="graded"?"نمره: "+s.score:s.reviewStatus==="revision"?"نیازمند اصلاح":"پاسخ در انتظار تصحیح"):"فایلی ارسال نشده"].join(" · ");
+export function updateWorkbookStatus(rendered,submissions){
+ for(const [q,{status,button}] of rendered){
+  const s=submissions.get(q);
+  status.hidden=!s;
+  status.textContent=s?(s.reviewStatus==="graded"?"نمره: "+s.score:s.reviewStatus==="revision"?"نیازمند اصلاح":"پاسخ ثبت شد؛ در انتظار تصحیح"):"";
+  button.textContent=s?"مشاهده یا جایگزینی پاسخ":"بارگذاری پاسخ";
+  button.setAttribute("aria-label",button.textContent+" مسئله "+q);
  }
 }
