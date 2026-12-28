@@ -4,8 +4,8 @@
 export function createCourseClient({anonKey}){
  const endpoint="https://fqyuxqugrvhgamryncxd.supabase.co/functions/v1/course-auth";
  if(typeof anonKey!=="string"||!/^eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(anonKey))throw Error("Missing public gateway JWT");
- let token="";
- const allowed=new Set(["status","login","me","logout","change-password","progress-list","progress-save","notes-list","notes-save","gradebook","grading-queue","rubric-save","grade-save","submissions-list","workbook-read","submission-read","submission-upload"]);
+ let token="",lastStatus=null,statusTime=0;
+ const allowed=new Set(["status","login","me","logout","change-password","student-overview","progress-list","progress-save","notes-list","notes-save","gradebook","grading-queue","rubric-save","grade-save","submissions-list","workbook-read","submission-read","submission-upload"]);
  async function call(action,fields={}){
   if(!allowed.has(action))throw Error("Unknown action");
   const headers={"Content-Type":"application/json","Authorization":"Bearer "+anonKey,apikey:anonKey};
@@ -23,11 +23,11 @@ export function createCourseClient({anonKey}){
   return data;
  }
  return Object.freeze({
-  status:()=>call("status"),
+  async status(){lastStatus=await call("status");statusTime=Date.now();return lastStatus;},
   async login(email,password){
    token="";
    if(!["workbook-test-a@example.invalid","workbook-test-b@example.invalid"].includes(email))throw Error("فقط حساب ساختگی مجاز است.");
-   const state=await call("status");if(state.pilotEnabled!==true||state.signInEnabled!==false)throw Error("آزمایش غیرفعال است.");
+   const state=lastStatus&&Date.now()-statusTime<60000?lastStatus:await call("status");if(state.pilotEnabled!==true||state.signInEnabled!==false)throw Error("آزمایش غیرفعال است.");
    const r=await call("login",{email,password});
    if(typeof r.sessionToken!=="string"||! /^[A-Za-z0-9_-]{43}$/.test(r.sessionToken))throw Error("نشست نامعتبر");
    token=r.sessionToken;

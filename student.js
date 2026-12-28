@@ -6,12 +6,12 @@ const $=id=>document.getElementById(id);
 const panels=["login-panel","change-panel","student-panel","workbook-panel"];
 const loginButton=$("login-form").querySelector("button");
 let pilotReady=false;
-let profile=null,progress=new Map(),notes=new Map(),submissions=new Map(),bookHTML="",generation=0,busy=false,rendered=new Map();
+let profile=null,progress=new Map(),notes=new Map(),submissions=new Map(),bookHTML="",lastOverview=0,generation=0,busy=false,rendered=new Map();
 const tell=(message)=>{$("status").textContent=message;$("status").classList.toggle("hidden",!message);};
 const bookTell=message=>{$("book-status").textContent=message;const tools=$("exercise-tools");if(!tools.hidden){let status=tools.querySelector(".inline-book-status");if(!status){status=document.createElement("p");status.className="inline-book-status muted";status.setAttribute("role","status");tools.append(status);}status.textContent=message;}};
 function show(name){for(const id of panels)$(id).classList.toggle("hidden",id!==name);tell("");}
 function wipe(){
- generation++;profile=null;progress.clear();notes.clear();submissions.clear();bookHTML="";
+ generation++;profile=null;progress.clear();notes.clear();submissions.clear();bookHTML="";lastOverview=0;
  parkTools();$("book-content").replaceChildren();rendered.clear();$("solution").value="";$("note").value="";$("answer-file").value="";$("submission-info").textContent="";$("download-answer").disabled=true;
 }
 async function run(button,fn){if(busy)return;busy=true;button.disabled=true;const g=generation;try{await fn(g);}catch(e){if(g===generation){if(!$("workbook-panel").classList.contains("hidden"))bookTell(e.message);else tell(e.message);}}finally{busy=false;button.disabled=button===loginButton?!pilotReady:button.id==="download-answer"&&!submissions.has(q());}}
@@ -34,6 +34,22 @@ function renderBook(chapter){
  parkTools();rendered=renderWorkbook(bookHTML,$("book-content"),chapter,openQuestion);
  updateWorkbookStatus(rendered,progress,submissions);
 }
+async function loadOverview(g,force){
+ if(!force&&bookHTML&&Date.now()-lastOverview<60000)return;
+ const data=await client.request("student-overview",{includeWorkbook:!bookHTML});
+ if(g!==generation)return;
+ if(typeof data.html==="string")bookHTML=data.html;
+ if(!bookHTML||!Array.isArray(data.progress)||!Array.isArray(data.notes)||!Array.isArray(data.submissions))throw Error("پاسخ سامانه ناقص است.");
+ progress=new Map(data.progress.map(x=>[String(x.questionId),x]));
+ notes=new Map(data.notes.map(x=>[Number(x.pageNumber),x]));
+ submissions=new Map(data.submissions.map(x=>[String(x.questionId),x]));
+ lastOverview=Date.now();
+}
+$("refresh-book").addEventListener("click",e=>run(e.currentTarget,async(g)=>{
+ if(hasUnsaved()&&!confirm("تغییرات ذخیره‌نشده وجود دارد. ادامه می‌دهید؟"))return;
+ bookTell("در حال تازه‌سازی پاسخ‌ها و نمرات…");await loadOverview(g,true);
+ if(g!==generation)return;updateWorkbookStatus(rendered,progress,submissions);syncProgress();syncNote();syncSubmission();bookTell("اطلاعات به‌روز شد.");
+}));
 function q(){return $("question").value;}
 function p(){return Number($("page").value);}
 function syncProgress(){const x=progress.get(q());$("solved").checked=!!x?.solved;$("solution").value=x?.solutionText||"";}
@@ -45,7 +61,7 @@ show("login-panel");loginButton.disabled=true;
 tell("در حال بررسی وضعیت سامانه…");
 client.status().then(s=>{pilotReady=s.pilotEnabled===true&&s.signInEnabled===false;loginButton.disabled=!pilotReady;tell(pilotReady?"آماده آزمایش با حساب ساختگی A یا B.":"آزمایش در حال حاضر غیرفعال است.");}).catch(e=>{pilotReady=false;loginButton.disabled=true;tell(e.message);});
 $("login-form").addEventListener("submit",e=>{e.preventDefault();if(!pilotReady||!["workbook-test-a@example.invalid","workbook-test-b@example.invalid"].includes($("identifier").value))return;run(loginButton,async()=>{
- const password=$("password").value;$("password").value="";
+ const password=$("password").value;$("password").value="";tell("در حال ورود امن به حساب…");
  try{profile=await client.login($("identifier").value.trim(),password);if(profile.role!=="student"||!["TEST-WORKBOOK-A","TEST-WORKBOOK-B"].includes(profile.studentNumber)){await client.logout();wipe();throw Error("برای حساب مدرس از پنل اختصاصی مدرس استفاده کنید.");}if(profile.mustChangePassword)show("change-panel");else enter();}catch(e){profile=null;throw e;}
  });});
 $("change-form").addEventListener("submit",e=>{e.preventDefault();const button=e.currentTarget.querySelector("button");run(button,async()=>{
@@ -56,22 +72,23 @@ for(const button of document.querySelectorAll(".logout"))button.addEventListener
 for(const a of $("student-panel").querySelectorAll('a[href^="#"]'))a.addEventListener("click",e=>{e.preventDefault();if(busy||!profile)return;run(loginButton,async(g)=>{
  show("workbook-panel");bookTell("در حال دریافت دفترچه و اطلاعات حساب…");
  const chapter=/^#chapter-([1-5])$/.exec(a.getAttribute("href"))?.[1];
- const [book,pr,no,sub]=await Promise.all([client.request("workbook-read"),client.request("progress-list"),client.request("notes-list"),client.request("submissions-list")]);
+ await loadOverview(g,false);
  if(g!==generation)return;
- bookHTML=book.html;progress=new Map(pr.items.map(x=>[x.questionId,x]));notes=new Map(no.items.map(x=>[Number(x.pageNumber),x]));submissions=new Map(sub.items.map(x=>[x.questionId,x]));
  if(chapter)$("question").value=String([1,8,30,37,42][Number(chapter)-1]);
  renderBook(chapter);syncProgress();syncNote();syncSubmission();bookTell("");
  });});
-$("close-book").addEventListener("click",()=>{if(busy||hasUnsaved()&&!confirm("تغییرات ذخیره‌نشده باقی می‌ماند. ادامه می‌دهید؟"))return;bookHTML="";parkTools();$("book-content").replaceChildren();rendered.clear();enter();});
+$("close-book").addEventListener("click",()=>{if(busy||hasUnsaved()&&!confirm("تغییرات ذخیره‌نشده باقی می‌ماند. ادامه می‌دهید؟"))return;parkTools();$("book-content").replaceChildren();rendered.clear();enter();});
 $("question").addEventListener("change",()=>{syncProgress();syncSubmission();});
 $("page").addEventListener("change",syncNote);
 $("save-progress").addEventListener("click",e=>run(e.currentTarget,async()=>{const v={questionId:q(),solved:$("solved").checked,solutionText:$("solution").value};await client.request("progress-save",v);progress.set(v.questionId,v);updateWorkbookStatus(rendered,progress,submissions);bookTell("پیشرفت ذخیره شد.");}));
 $("save-note").addEventListener("click",e=>run(e.currentTarget,async()=>{const v={pageNumber:p(),noteText:$("note").value};await client.request("notes-save",v);notes.set(v.pageNumber,v);bookTell("یادداشت ذخیره شد.");}));
 $("upload-answer").addEventListener("click",e=>run(e.currentTarget,async()=>{
  const f=$("answer-file").files[0],id=q(),old=submissions.get(id);
- if(!f||!f.size||f.size>307200)throw Error("فایل غیرخالی با حجم حداکثر ۳۰۰ کیبی‌بایت انتخاب کنید.");
+ if(!f||!f.size)throw Error("یک فایل غیرخالی انتخاب کنید.");
  const type=f.type||(/\.pdf$/i.test(f.name)?"application/pdf":/\.jpe?g$/i.test(f.name)?"image/jpeg":/\.png$/i.test(f.name)?"image/png":"");
  if(!["application/pdf","image/jpeg","image/png"].includes(type))throw Error("فرمت فایل نامعتبر است.");
+ const limit=(type==="application/pdf"?5:3)*1024*1024;if(f.size>limit)throw Error(type==="application/pdf"?"حداکثر حجم PDF پنج مگابایت است.":"حداکثر حجم تصویر سه مگابایت است.");
+ bookTell("در حال بارگذاری پاسخ…");
  if(old&&!confirm("پاسخ جدید جایگزین پاسخ قبلی می‌شود؛ نمره و بازخورد فعلی بازنشانی می‌شوند. ادامه می‌دهید؟"))return;
  const r=await client.request("submission-upload",{questionId:id,filename:f.name,mimeType:type,fileBase64:base64(new Uint8Array(await f.arrayBuffer())),expectedVersion:old?.version||""});
  submissions.set(id,r.item);updateWorkbookStatus(rendered,progress,submissions);if(q()===id)syncSubmission();bookTell("پاسخ ثبت شد.");

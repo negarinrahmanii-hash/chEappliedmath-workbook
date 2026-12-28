@@ -3,3 +3,31 @@
 body{font-family:Tahoma,"Segoe UI",Arial,sans-serif;line-height:1.85}.site-header{direction:ltr;text-align:left;font-family:Inter,"Segoe UI",Arial,sans-serif;line-height:1.65}.shell{direction:rtl;text-align:right}.eyebrow{letter-spacing:normal;font-size:12px}.panel h2,.panel h3{line-height:1.65}.shell th,.shell td{text-align:right}.shell input[type=password],.shell input[type=email],#identifier,#admin-email,#student-id{direction:ltr;text-align:left;unicode-bidi:plaintext}.shell #student-id{direction:rtl;text-align:right}.shell .progress-track{direction:rtl}.shell button,.shell input,.shell .button-link{font-family:inherit}.shell table td:first-child{direction:ltr;text-align:right}.shell .notice{overflow-wrap:anywhere}.shell .stat strong{font-variant-numeric:tabular-nums}.shell input[type=file]::file-selector-button{font-family:inherit;cursor:pointer}.shell footer{direction:rtl}.shell .auth-panel form .primary{margin-top:8px}
 
 .review-link{font-size:12px;margin:6px 4px 0;white-space:nowrap}.shell td:last-child{min-width:170px}
+
+/* Refined independent course design; system fonts keep the initial page light. */
+:root{--navy:#102d5c;--navy2:#21477b;--ink:#172a44;--muted:#52647c;--paper:#f0f4f9;--line:#dce4ef;--gold:#e4c78c}
+body{background:linear-gradient(180deg,#e7eef8 0,#f6f8fc 440px);min-height:100vh}
+.site-header{min-height:178px;background:linear-gradient(115deg,#10264b 0%,#1e4777 72%,#2d547f);border-bottom:4px solid var(--gold);padding:28px max(24px,calc((100vw - 1140px)/2));gap:22px}
+.site-header:after{inset:auto -12% -110px 48%;height:230px;border-radius:90px;transform:rotate(-13deg);background:rgba(255,255,255,.07)}
+.sut-logo,.course-symbol{width:74px;height:74px;border-radius:18px!important;display:grid;place-items:center;flex:none;background:#f8f2e3;color:#19385c;font:700 40px Georgia,serif;border:1px solid #fff9}
+.brand h1{font-size:clamp(21px,3vw,32px);letter-spacing:-.025em;font-weight:650;max-width:760px}
+.brand .course-people{display:flex;flex-wrap:wrap;gap:8px 26px;color:#e8f0fc;font-size:13px;margin:12px 0 0}
+.brand .course-people strong{color:#f3dbac;font-weight:600}.brand .course-subtitle{font-size:12px;color:#d4e0ef}
+.header-mark{border:1px solid #ffffff40;border-radius:999px;padding:5px 12px;letter-spacing:.08em}
+.shell{max-width:1120px;margin:26px auto}.panel{padding:28px;border-radius:18px;box-shadow:0 10px 32px #1c3e6810}
+.auth-panel{max-width:490px;padding:30px}.auth-panel h2{color:var(--navy);margin:0 0 8px}
+input,select,textarea{width:100%;font:inherit;border:1px solid #bfcde0;border-radius:10px;padding:11px 13px;background:#fff;color:var(--ink)}input[type=checkbox]{width:auto}select:focus,textarea:focus,input:focus{outline:2px solid #759bce;outline-offset:1px}
+button,.button-link{min-height:44px;transition:background .16s,box-shadow .16s}button:disabled{opacity:.55;cursor:not-allowed}button:focus-visible,a:focus-visible{outline:3px solid #88aade;outline-offset:3px}
+.primary{background:#173e70}.primary:hover{background:#245890}.secondary{background:#edf3fa;border:1px solid #d5e0ee}.ghost{background:#fff}
+.notice{background:#edf4fc;border:1px solid #cadbef;color:#29486f;border-radius:12px}.pilot-note{font-size:13px;padding:13px 17px;margin-bottom:18px}.pilot-note p{margin:4px 0}.pilot-note a{color:var(--navy);font-weight:600}
+.landing-hero{padding:34px;background:linear-gradient(145deg,#fff 55%,#eaf1fa);border:1px solid #d8e2ef}.landing-hero h2{font-size:clamp(24px,4vw,36px);color:var(--navy);margin:0 0 7px}.landing-hero p{max-width:700px}
+.landing-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:22px 0}.landing-metric{background:white;border:1px solid var(--line);border-radius:13px;padding:15px}.landing-metric strong{display:block;color:var(--navy);font-size:25px}.landing-metric span{font-size:12px;color:var(--muted)}
+.course-chapters .course-chapter{min-height:92px;background:#fff;border-radius:13px;padding:16px;box-shadow:0 3px 12px #163c6a08;border-color:#dbe4f0;border-inline-start:4px solid #8eabc9}.course-chapters .course-chapter:hover{background:#eef4fb;border-inline-start-color:#234f80}
+.student-card{background:linear-gradient(120deg,#f9fbfe,#eaf2fc);padding:22px}.book-icon{background:#173e70;color:#fff}
+.question{content-visibility:auto;contain-intrinsic-size:auto 350px;border-radius:14px!important}.question .answer-box .secondary{white-space:normal}.question table{min-width:0!important}.question{overflow-wrap:anywhere}
+#exercise-tools textarea{min-height:95px;resize:vertical}#exercise-tools .primary{justify-self:stretch}
+#book-status{margin:10px 0;padding:10px 13px;border-radius:9px;background:#edf4fc;color:#25496f}#book-status:empty{display:none}.book-toolbar{display:flex;flex-wrap:wrap;gap:9px}
+.upload-hint{margin:0;color:var(--muted);font-size:12px}.upload-hint strong{color:var(--navy)}
+footer{color:#61728a;font-size:12px}
+@media(max-width:720px){.site-header{padding:20px 16px;min-height:140px;gap:14px}.sut-logo,.course-symbol{width:52px;height:52px;font-size:28px}.brand h1{font-size:20px}.brand .course-people{display:block;font-size:12px;margin-top:8px}.brand .course-people span{display:block}.panel,.auth-panel,.landing-hero{padding:19px}.landing-metrics{gap:7px}.landing-metric{padding:10px}.landing-metric strong{font-size:20px}.question{contain-intrinsic-size:auto 420px}.book-toolbar{width:100%}.book-toolbar button{flex:1}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
