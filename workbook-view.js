@@ -5,7 +5,7 @@ const classes=new Set("chapter-group chapter chapter-meta question q-title answe
 const mathAttrs=new Set("display mathvariant accent minsize stretchy form maxsize encoding width columnalign".split(" "));
 const mathNS="http://www.w3.org/1998/Math/MathML";
 const chapters=[[1,7],[8,29],[30,36],[37,41],[42,60]];
-export function renderWorkbook(html,container,chapter,onOpen){
+export function prepareWorkbook(html){
  if(typeof html!=="string"||html.length>8*1024*1024)throw Error("فایل دفترچه معتبر نیست.");
  const t=document.createElement("template");t.innerHTML=html;
  const groups=Array.from(t.content.querySelectorAll("section.chapter-group"));
@@ -17,6 +17,10 @@ export function renderWorkbook(html,container,chapter,onOpen){
   if(found.length!==chapters[i][1]-chapters[i][0]+1)throw Error("تعداد مسائل فصل صحیح نیست.");
   found.forEach((x,j)=>{const q=String(chapters[i][0]+j);if(x.dataset.submissionId!==q||x.closest("section.question")?.id!=="question-"+q||slots.has(q))throw Error("شماره مسئله نامعتبر است.");slots.add(q);});
  });
+ return {groups,slots};
+}
+export function renderWorkbook(source,container,chapter,onOpen){
+ const {groups,slots}=typeof source==="string"?prepareWorkbook(source):source;
  const rendered=new Map();
  function copy(n){
   if(n.nodeType===3)return document.createTextNode(n.nodeValue||"");
@@ -53,6 +57,6 @@ export function renderWorkbook(html,container,chapter,onOpen){
 export function updateWorkbookStatus(rendered,progress,submissions){
  for(const [q,{status}] of rendered){
   const p=progress.get(q),s=submissions.get(q);
-  status.textContent=[p?.solved?"حل شده":"هنوز حل‌شده علامت نخورده",s?(s.reviewStatus==="graded"?"نمره: "+s.score+" از ۱۰":s.reviewStatus==="revision"?"نیازمند اصلاح":"پاسخ در انتظار تصحیح"):"فایلی ارسال نشده"].join(" · ");
+  status.textContent=[p?.solved?"حل شده":"هنوز حل‌شده علامت نخورده",s?(s.reviewStatus==="graded"?"نمره: "+s.score:s.reviewStatus==="revision"?"نیازمند اصلاح":"پاسخ در انتظار تصحیح"):"فایلی ارسال نشده"].join(" · ");
  }
 }

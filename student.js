@@ -1,17 +1,17 @@
-import {createCourseClient} from "./course-client.js";
-import {renderWorkbook,updateWorkbookStatus} from "./workbook-view.js";
+import {createCourseClient} from "./course-client.js?v=20261229-4";
+import {prepareWorkbook,renderWorkbook,updateWorkbookStatus} from "./workbook-view.js?v=20261229-4";
 // Public anon gateway key, not a service-role key. No course session is persisted.
 const client=createCourseClient({anonKey:"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZxeXV4cXVncnZoZ2FtcnluY3hkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg0NzE3NTIsImV4cCI6MjExNDA0Nzc1Mn0.Z1LXhCROOEJcImyCsLCmLE9IoIbYO2MgZQGKV5HVScU"});
 const $=id=>document.getElementById(id);
 const panels=["login-panel","change-panel","student-panel","workbook-panel"];
 const loginButton=$("login-form").querySelector("button");
 let pilotReady=false;
-let profile=null,progress=new Map(),notes=new Map(),submissions=new Map(),bookHTML="",lastOverview=0,generation=0,busy=false,rendered=new Map();
+let profile=null,progress=new Map(),notes=new Map(),submissions=new Map(),bookSource=null,overviewFlight=null,generation=0,busy=false,rendered=new Map();
 const tell=(message)=>{$("status").textContent=message;$("status").classList.toggle("hidden",!message);};
 const bookTell=message=>{$("book-status").textContent=message;const tools=$("exercise-tools");if(!tools.hidden){let status=tools.querySelector(".inline-book-status");if(!status){status=document.createElement("p");status.className="inline-book-status muted";status.setAttribute("role","status");tools.append(status);}status.textContent=message;}};
 function show(name){for(const id of panels)$(id).classList.toggle("hidden",id!==name);tell("");}
 function wipe(){
- generation++;profile=null;progress.clear();notes.clear();submissions.clear();bookHTML="";lastOverview=0;
+ generation++;profile=null;progress.clear();notes.clear();submissions.clear();bookSource=null;overviewFlight=null;$("book-readiness").textContent="";
  parkTools();$("book-content").replaceChildren();rendered.clear();$("solution").value="";$("note").value="";$("answer-file").value="";$("submission-info").textContent="";$("download-answer").disabled=true;
 }
 async function run(button,fn){if(busy)return;busy=true;button.disabled=true;const g=generation;try{await fn(g);}catch(e){if(g===generation){if(!$("workbook-panel").classList.contains("hidden"))bookTell(e.message);else tell(e.message);}}finally{busy=false;button.disabled=button===loginButton?!pilotReady:button.id==="download-answer"&&!submissions.has(q());}}
@@ -31,19 +31,27 @@ function openQuestion(id,mount){
  mount.append($("exercise-tools"));$("exercise-tools").hidden=false;
 }
 function renderBook(chapter){
- parkTools();rendered=renderWorkbook(bookHTML,$("book-content"),chapter,openQuestion);
+ parkTools();rendered=renderWorkbook(bookSource,$("book-content"),chapter,openQuestion);
  updateWorkbookStatus(rendered,progress,submissions);
 }
 async function loadOverview(g,force){
- if(!force&&bookHTML&&Date.now()-lastOverview<60000)return;
- const data=await client.request("student-overview",{includeWorkbook:!bookHTML});
  if(g!==generation)return;
- if(typeof data.html==="string")bookHTML=data.html;
- if(!bookHTML||!Array.isArray(data.progress)||!Array.isArray(data.notes)||!Array.isArray(data.submissions))throw Error("پاسخ سامانه ناقص است.");
- progress=new Map(data.progress.map(x=>[String(x.questionId),x]));
- notes=new Map(data.notes.map(x=>[Number(x.pageNumber),x]));
- submissions=new Map(data.submissions.map(x=>[String(x.questionId),x]));
- lastOverview=Date.now();
+ // Keep the parsed workbook and current account data only in the active page.
+ // Explicit refresh reloads grades/answers; navigating chapters never waits for a new request.
+ if(overviewFlight)return overviewFlight;
+ if(bookSource&&!force)return;
+ const flight=(async()=>{
+  const data=await client.request("student-overview",{includeWorkbook:!bookSource});
+  if(g!==generation)return;
+  if(!Array.isArray(data.progress)||!Array.isArray(data.notes)||!Array.isArray(data.submissions))throw Error("پاسخ سامانه ناقص است.");
+  if(typeof data.html==="string")bookSource=prepareWorkbook(data.html);
+  if(!bookSource)throw Error("دفترچه دریافت نشد.");
+  progress=new Map(data.progress.map(x=>[String(x.questionId),x]));
+  notes=new Map(data.notes.map(x=>[Number(x.pageNumber),x]));
+  submissions=new Map(data.submissions.map(x=>[String(x.questionId),x]));
+ })();
+ overviewFlight=flight;
+ try{await flight;}finally{if(overviewFlight===flight)overviewFlight=null;}
 }
 $("refresh-book").addEventListener("click",e=>run(e.currentTarget,async(g)=>{
  if(hasUnsaved()&&!confirm("تغییرات ذخیره‌نشده وجود دارد. ادامه می‌دهید؟"))return;
@@ -54,8 +62,13 @@ function q(){return $("question").value;}
 function p(){return Number($("page").value);}
 function syncProgress(){const x=progress.get(q());$("solved").checked=!!x?.solved;$("solution").value=x?.solutionText||"";}
 function syncNote(){$("note").value=notes.get(p())?.noteText||"";}
-function syncSubmission(){const x=submissions.get(q());$("submission-info").textContent=x?("فایل ثبت‌شده: "+x.name+" | "+(x.reviewStatus==="graded"?"نمره: "+x.score+" از ۱۰":x.reviewStatus==="revision"?"نیاز به اصلاح":"در انتظار تصحیح")+(x.feedback?" | بازخورد: "+x.feedback:"")):"هنوز فایلی ثبت نشده است.";$("download-answer").disabled=!x;$("answer-file").value="";}
-function enter(){show("student-panel");$("student-name").textContent=[profile.firstName,profile.lastName].filter(Boolean).join(" ");$("student-id").textContent="شماره دانشجویی: "+profile.studentNumber;}
+function syncSubmission(){const x=submissions.get(q());$("submission-info").textContent=x?("فایل ثبت‌شده: "+x.name+" | "+(x.reviewStatus==="graded"?"نمره: "+x.score:x.reviewStatus==="revision"?"نیاز به اصلاح":"در انتظار تصحیح")+(x.feedback?" | بازخورد: "+x.feedback:"")):"هنوز فایلی ثبت نشده است.";$("download-answer").disabled=!x;$("answer-file").value="";}
+function enter(){show("student-panel");$("student-name").textContent=[profile.firstName,profile.lastName].filter(Boolean).join(" ");$("student-id").textContent="شماره دانشجویی: "+profile.studentNumber;
+ const g=generation;
+ if(bookSource){$("book-readiness").textContent="دفترچه آماده است." ;return;}
+ $("book-readiness").textContent="در حال آماده‌سازی دفترچه…";
+ void loadOverview(g,false).then(()=>{if(g===generation)$("book-readiness").textContent="دفترچه آماده است.";}).catch(()=>{if(g===generation)$("book-readiness").textContent="دریافت دفترچه کامل نشد؛ با انتخاب فصل دوباره تلاش می‌شود.";});
+}
 for(let i=1;i<=60;i++){const o=document.createElement("option");o.value=String(i);o.textContent="مسئله "+i;$("question").append(o);}
 show("login-panel");loginButton.disabled=true;
 tell("در حال بررسی وضعیت سامانه…");
