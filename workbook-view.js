@@ -1,0 +1,58 @@
+// Render only the audited workbook grammar. Never mount arbitrary uploaded HTML.
+const htmlTags=new Set("section h2 p div strong figure img figcaption table thead tbody tr th td".split(" "));
+const mathTags=new Set("math semantics annotation msup mi mo mrow mn msub mfrac mspace msubsup msqrt mover mtable mtr mtd munder mtext munderover".split(" "));
+const classes=new Set("chapter-group chapter chapter-meta question q-title answer-box given math display inline".split(" "));
+const mathAttrs=new Set("display mathvariant accent minsize stretchy form maxsize encoding width columnalign".split(" "));
+const mathNS="http://www.w3.org/1998/Math/MathML";
+const chapters=[[1,7],[8,29],[30,36],[37,41],[42,60]];
+export function renderWorkbook(html,container,chapter,onOpen){
+ if(typeof html!=="string"||html.length>8*1024*1024)throw Error("فایل دفترچه معتبر نیست.");
+ const t=document.createElement("template");t.innerHTML=html;
+ const groups=Array.from(t.content.querySelectorAll("section.chapter-group"));
+ const slots=new Set();
+ if(groups.length!==5)throw Error("ساختار فصل‌های دفترچه معتبر نیست.");
+ groups.forEach((g,i)=>{
+  if(g.id!=="chapter-"+(i+1))throw Error("شماره فصل نامعتبر است.");
+  const found=Array.from(g.querySelectorAll("div.answer-box[data-submission-id]"));
+  if(found.length!==chapters[i][1]-chapters[i][0]+1)throw Error("تعداد مسائل فصل صحیح نیست.");
+  found.forEach((x,j)=>{const q=String(chapters[i][0]+j);if(x.dataset.submissionId!==q||x.closest("section.question")?.id!=="question-"+q||slots.has(q))throw Error("شماره مسئله نامعتبر است.");slots.add(q);});
+ });
+ const rendered=new Map();
+ function copy(n){
+  if(n.nodeType===3)return document.createTextNode(n.nodeValue||"");
+  if(n.nodeType!==1)return null;
+  const tag=n.localName,math=n.namespaceURI===mathNS;
+  if(math?!mathTags.has(tag):!htmlTags.has(tag))return null;
+  const e=math?document.createElementNS(mathNS,tag):document.createElement(tag);
+  if(math){for(const a of n.attributes){if(mathAttrs.has(a.name)&&a.value.length<=128)e.setAttribute(a.name,a.value);}if(tag==="math")e.setAttribute("dir","ltr");}
+  else{
+   const cls=(n.getAttribute("class")||"").split(/\s+/).filter(c=>classes.has(c));if(cls.length)e.className=cls.join(" ");
+   if(/^(?:chapter-[1-5]|question-(?:[1-9]|[1-5][0-9]|60))$/.test(n.id||""))e.id=n.id;
+   const dir=n.getAttribute("dir");if(dir==="ltr"||dir==="rtl")e.dir=dir;
+   if(tag==="img"){
+    const src=n.getAttribute("src")||"";
+    if(!/^data:image\/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/=\r\n]+$/i.test(src)||src.length>4*1024*1024)return null;
+    e.src=src;e.alt=(n.getAttribute("alt")||"").slice(0,500);e.loading="lazy";e.decoding="async";return e;
+   }
+   if(tag==="div"&&n.classList.contains("answer-box")&&slots.has(n.dataset.submissionId)){
+    const q=n.dataset.submissionId;
+    const status=document.createElement("p"),button=document.createElement("button"),mount=document.createElement("div");
+    button.type="button";button.className="secondary";button.textContent="پاسخ، پیشرفت و یادداشت مسئله "+q;
+    button.addEventListener("click",()=>onOpen(q,mount));
+    status.className="muted small";e.append(status,button,mount);rendered.set(q,{status,mount,button});return e;
+   }
+  }
+  for(const child of n.childNodes){const c=copy(child);if(c)e.append(c);}
+  return e;
+ }
+ const fragment=document.createDocumentFragment();
+ for(const group of groups){if(chapter&&group.id!=="chapter-"+chapter)continue;const node=copy(group);if(node)fragment.append(node);}
+ container.replaceChildren(fragment);
+ return rendered;
+}
+export function updateWorkbookStatus(rendered,progress,submissions){
+ for(const [q,{status}] of rendered){
+  const p=progress.get(q),s=submissions.get(q);
+  status.textContent=[p?.solved?"حل شده":"هنوز حل‌شده علامت نخورده",s?(s.reviewStatus==="graded"?"نمره: "+s.score+" از ۱۰":s.reviewStatus==="revision"?"نیازمند اصلاح":"پاسخ در انتظار تصحیح"):"فایلی ارسال نشده"].join(" · ");
+ }
+}
