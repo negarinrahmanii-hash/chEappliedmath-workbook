@@ -1,5 +1,5 @@
 import {mountMastery} from "./mastery.js?v=20261229-mastery2";
-import {exportGradebook} from "./grade-export.js?v=20261229-mastery2";
+import {exportGradebook} from "./grade-export.js?v=20261229-grades2";
 import {renderWorkbook} from "./workbook-view.js?v=20261229-unified1";
 export function mountStaff(root,client,initialProfile,onExit,pilot){
 const $=id=>root.querySelector("#"+id);
@@ -21,13 +21,13 @@ function fileBlob(r){if(typeof r.fileBase64!=="string"||r.fileBase64.length>4*Ma
 function download(blob,name){const url=URL.createObjectURL(new Blob([blob],{type:"application/octet-stream"}));const a=el("a");a.href=url;a.download=String(name||"answer").replace(/[\u0000-\u001f\u007f/\\]/g,"_").slice(0,120);document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);}
 function stat(v,t){const n=el("div",null,"stat");n.append(el("strong",v),el("span",t));return n;}
 function matrix(){
- const header=el("tr");for(const t of ["دانشجو","ارسال‌شده","میانگین مسائل","نمره حضور TA","کوییز","امتیازی",...Array.from({length:60},(_,i)=>"Q"+(i+1))])header.append(el("th",t));$("matrix-head").replaceChildren(header);
+ const header=el("tr");for(const t of ["دانشجو","نمره حضور TA","نمره کوییز","نمره امتیازی","نمره تمرین","نمره نهایی",...Array.from({length:60},(_,i)=>"Q"+(i+1))])header.append(el("th",t));$("matrix-head").replaceChildren(header);
  const query=$("search").value.trim().toLowerCase(),body=$("matrix-body");body.replaceChildren();
  for(const s of students){
   if(!(s.first_name+" "+s.last_name+" "+s.student_number).toLowerCase().includes(query))continue;
   const tr=el("tr"),td=el("td"),btn=el("button",s.first_name+" "+s.last_name,"secondary");btn.type="button";btn.addEventListener("click",()=>task(()=>detail(s)));td.append(btn,el("div",s.student_number,"small muted"));tr.append(td);
   const a=s.answers||[],graded=a.filter(x=>x.review_status==="graded"&&x.score!=null),mean=graded.length?(graded.reduce((v,x)=>v+Number(x.score),0)/graded.length).toFixed(2):"—";
-  tr.append(el("td",a.length),el("td",mean));for(const v of ["attendanceScore","quizScore","bonusScore"].map(k=>s.assessments?.[k]??"—"))tr.append(el("td",v));
+  for(const v of ["attendanceScore","quizScore","bonusScore","exerciseScore","finalScore"].map(k=>s.assessments?.[k]??"—"))tr.append(el("td",v));
   const map=new Map(a.map(x=>[String(x.question_id),x]));for(let i=1;i<=60;i++){const x=map.get(String(i)),cell=el("td",!x?"—":x.review_status==="graded"?x.score:x.review_status==="revision"?"اصلاح":"…","grade-cell");if(x)cell.title=states[x.review_status]||"";tr.append(cell);}body.append(tr);
  }
  const all=students.flatMap(s=>s.answers||[]);$("stats").replaceChildren(stat(students.length,"دانشجو"),stat(all.length,"پاسخ ثبت‌شده"),stat(all.filter(x=>x.review_status==="graded").length,"تصحیح‌شده"),stat(all.filter(x=>x.review_status==="pending").length,"در انتظار تصحیح"));

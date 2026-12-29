@@ -1,7 +1,7 @@
 import {createCourseClient} from "./unified-client.js?v=20261229-unified1";
-import {mountStudent} from "./student-view.js?v=20261229-mastery2";
-import {mountStaff} from "./staff-view.js?v=20261229-mastery2";
-import {mountProfessor} from "./professor-view.js?v=20261229-mastery2";
+import {mountStudent} from "./student-view.js?v=20261229-grades2";
+import {mountStaff} from "./staff-view.js?v=20261229-grades2";
+import {mountProfessor} from "./professor-view.js?v=20261229-grades2";
 const PILOT_ONLY=true;
 const client=createCourseClient({anonKey:"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZxeXV4cXVncnZoZ2FtcnluY3hkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg0NzE3NTIsImV4cCI6MjExNDA0Nzc1Mn0.Z1LXhCROOEJcImyCsLCmLE9IoIbYO2MgZQGKV5HVScU",pilotOnly:PILOT_ONLY});
 const $=id=>document.getElementById(id);

@@ -9,7 +9,7 @@ const countRange=([a,b])=>{let done=0;for(let i=a;i<=b;i++)if(submissions.has(St
 function validRanking(r){return r&&Number.isInteger(r.position)&&Number.isInteger(r.total)&&r.total>0&&r.position>=1&&r.position<=r.total&&typeof r.tied==="boolean"?r:null;}
 const assessmentValue=v=>v==null?"ثبت نشده":(Number.isFinite(Number(v))?Number(v).toLocaleString("fa-IR",{maximumFractionDigits:10}):"ثبت نشده");
 function refreshProgress(){
- const a=assessments;$("assessment-attendance").textContent=assessmentValue(a?.attendanceScore);$("assessment-quiz").textContent=assessmentValue(a?.quizScore);$("assessment-bonus").textContent=assessmentValue(a?.bonusScore);
+ const a=assessments;$("assessment-attendance").textContent=assessmentValue(a?.attendanceScore);$("assessment-quiz").textContent=assessmentValue(a?.quizScore);$("assessment-bonus").textContent=assessmentValue(a?.bonusScore);$("assessment-exercise").textContent=assessmentValue(a?.exerciseScore);$("assessment-final").textContent=assessmentValue(a?.finalScore);
  const counts=ranges.map(countRange),done=counts.reduce((n,x)=>n+x.done,0),completed=counts.filter(x=>x.left===0).length;
  $("total-done").textContent=overviewReady?fa(done):"—";$("total-left").textContent=overviewReady?fa(60-done):"—";$("total-chapters").textContent=overviewReady?fa(completed)+" / ۵":"—";
  if(overviewReady)$("total-progress").value=done;else $("total-progress").removeAttribute("value");
