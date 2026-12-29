@@ -1,3 +1,4 @@
+import {exportGradebook} from "./grade-export.js?v=20261229-assessment1";
 import {renderWorkbook} from "./workbook-view.js?v=20261229-unified1";
 export function mountStaff(root,client,initialProfile,onExit,pilot){
 const $=id=>root.querySelector("#"+id);
@@ -19,13 +20,13 @@ function fileBlob(r){if(typeof r.fileBase64!=="string"||r.fileBase64.length>4*Ma
 function download(blob,name){const url=URL.createObjectURL(new Blob([blob],{type:"application/octet-stream"}));const a=el("a");a.href=url;a.download=String(name||"answer").replace(/[\u0000-\u001f\u007f/\\]/g,"_").slice(0,120);document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);}
 function stat(v,t){const n=el("div",null,"stat");n.append(el("strong",v),el("span",t));return n;}
 function matrix(){
- const header=el("tr");for(const t of ["دانشجو","ارسال‌شده","میانگین",...Array.from({length:60},(_,i)=>"Q"+(i+1))])header.append(el("th",t));$("matrix-head").replaceChildren(header);
+ const header=el("tr");for(const t of ["دانشجو","ارسال‌شده","میانگین مسائل","حضور TA","غیبت TA","نمره حضور","کوییز","امتیازی",...Array.from({length:60},(_,i)=>"Q"+(i+1))])header.append(el("th",t));$("matrix-head").replaceChildren(header);
  const query=$("search").value.trim().toLowerCase(),body=$("matrix-body");body.replaceChildren();
  for(const s of students){
   if(!(s.first_name+" "+s.last_name+" "+s.student_number).toLowerCase().includes(query))continue;
   const tr=el("tr"),td=el("td"),btn=el("button",s.first_name+" "+s.last_name,"secondary");btn.type="button";btn.addEventListener("click",()=>task(()=>detail(s)));td.append(btn,el("div",s.student_number,"small muted"));tr.append(td);
   const a=s.answers||[],graded=a.filter(x=>x.review_status==="graded"&&x.score!=null),mean=graded.length?(graded.reduce((v,x)=>v+Number(x.score),0)/graded.length).toFixed(2):"—";
-  tr.append(el("td",a.length),el("td",mean));
+  tr.append(el("td",a.length),el("td",mean));for(const v of ["present","absent","attendanceScore","quizScore","bonusScore"].map(k=>s.assessments?.[k]??"—"))tr.append(el("td",v));
   const map=new Map(a.map(x=>[String(x.question_id),x]));for(let i=1;i<=60;i++){const x=map.get(String(i)),cell=el("td",!x?"—":x.review_status==="graded"?x.score:x.review_status==="revision"?"اصلاح":"…","grade-cell");if(x)cell.title=states[x.review_status]||"";tr.append(cell);}body.append(tr);
  }
  const all=students.flatMap(s=>s.answers||[]);$("stats").replaceChildren(stat(students.length,"دانشجو"),stat(all.length,"پاسخ ثبت‌شده"),stat(all.filter(x=>x.review_status==="graded").length,"تصحیح‌شده"),stat(all.filter(x=>x.review_status==="pending").length,"در انتظار تصحیح"));
@@ -40,12 +41,7 @@ async function detail(s){
   block.append(el("strong","مسئله "+r.questionId+" · "+(states[r.reviewStatus]||"")),el("p",r.name),el("p",r.score==null?"":("نمره: "+r.score)),el("p",r.feedback||""),b);list.append(block);
  }
 }
-function exportCSV(){
- const safe=v=>{let s=String(v??"");if(/^[\s\u0000-\u001f]*[=+@-]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';};
- const rows=[["student_number","first_name","last_name","submitted","graded","revision","mean_test_score",...Array.from({length:60},(_,i)=>"Q"+(i+1))]];
- for(const s of students){const a=s.answers||[],g=a.filter(x=>x.review_status==="graded"&&x.score!=null),map=new Map(a.map(x=>[String(x.question_id),x]));rows.push([s.student_number,s.first_name,s.last_name,a.length,g.length,a.filter(x=>x.review_status==="revision").length,g.length?(g.reduce((n,x)=>n+Number(x.score),0)/g.length).toFixed(2):"",...Array.from({length:60},(_,i)=>{const x=map.get(String(i+1));return !x?"":x.review_status==="graded"?x.score:x.review_status==="revision"?"REVISION":"PENDING";})]);}
- download(new Blob(["\uFEFF"+rows.map(r=>r.map(safe).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"}),"course-gradebook.csv");
-}
+function exportCSV(){exportGradebook(students);}
 async function getBook(){if(!book){const d=await client.request("workbook-read");book=d.html;}return book;}
 async function bookView(){display("book-panel");await getBook();renderWorkbook(book,$("book-content"),$("chapter").value,()=>{});}
 function state(r){return r.version?r.review_status:"missing";}

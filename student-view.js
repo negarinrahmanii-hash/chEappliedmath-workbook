@@ -2,12 +2,14 @@ import {prepareWorkbook,renderWorkbook,updateWorkbookStatus} from "./workbook-vi
 export function mountStudent(root,client,initialProfile,onExit){
 const $=id=>root.querySelector("#"+id);
 const panels=["student-panel","workbook-panel"];
-let profile=initialProfile,submissions=new Map(),bookSource=null,overviewFlight=null,generation=0,busy=false,rendered=new Map(),currentChapter="",overviewReady=false,ranking=null;
+let profile=initialProfile,submissions=new Map(),bookSource=null,overviewFlight=null,generation=0,busy=false,rendered=new Map(),currentChapter="",overviewReady=false,ranking=null,assessments=null;
 const ranges=[[1,7],[8,29],[30,36],[37,41],[42,60]];
 const fa=n=>Number(n).toLocaleString("fa-IR");
 const countRange=([a,b])=>{let done=0;for(let i=a;i<=b;i++)if(submissions.has(String(i)))done++;return {done,total:b-a+1,left:b-a+1-done};};
 function validRanking(r){return r&&Number.isInteger(r.position)&&Number.isInteger(r.total)&&r.total>0&&r.position>=1&&r.position<=r.total&&typeof r.tied==="boolean"?r:null;}
+const assessmentValue=v=>v==null?"ثبت نشده":(Number.isFinite(Number(v))?Number(v).toLocaleString("fa-IR",{maximumFractionDigits:10}):"ثبت نشده");
 function refreshProgress(){
+ const a=assessments;$("assessment-attendance").textContent=a?.present==null&&a?.absent==null?"ثبت نشده":assessmentValue(a?.present)+" حضور · "+assessmentValue(a?.absent)+" غیبت";$("assessment-attendance-score").textContent=a?.attendanceScore==null?"":"نمره حضور: "+assessmentValue(a.attendanceScore);$("assessment-quiz").textContent=assessmentValue(a?.quizScore);$("assessment-bonus").textContent=assessmentValue(a?.bonusScore);
  const counts=ranges.map(countRange),done=counts.reduce((n,x)=>n+x.done,0),completed=counts.filter(x=>x.left===0).length;
  $("total-done").textContent=overviewReady?fa(done):"—";$("total-left").textContent=overviewReady?fa(60-done):"—";$("total-chapters").textContent=overviewReady?fa(completed)+" / ۵":"—";
  if(overviewReady)$("total-progress").value=done;else $("total-progress").removeAttribute("value");
@@ -21,7 +23,7 @@ const tell=(message)=>{$("status").textContent=message;$("status").classList.tog
 const bookTell=message=>{$("book-status").textContent=message;const tools=$("exercise-tools");if(!tools.hidden){let status=tools.querySelector(".inline-book-status");if(!status){status=document.createElement("p");status.className="inline-book-status muted";status.setAttribute("role","status");tools.append(status);}status.textContent=message;}};
 function show(name){for(const id of panels)$(id).classList.toggle("hidden",id!==name);tell("");}
 function wipe(){
- generation++;profile=null;submissions.clear();bookSource=null;overviewFlight=null;overviewReady=false;currentChapter="";ranking=null;refreshProgress();$("book-readiness").textContent="";
+ generation++;profile=null;submissions.clear();bookSource=null;overviewFlight=null;overviewReady=false;currentChapter="";ranking=null;assessments=null;refreshProgress();$("book-readiness").textContent="";
  parkTools();$("book-content").replaceChildren();rendered.clear();$("answer-file").value="";$("submission-info").textContent="";$("submission-info").hidden=true;$("download-answer").hidden=true;$("download-answer").disabled=true;
 }
 async function run(button,fn){if(busy)return;busy=true;button.disabled=true;const g=generation;try{await fn(g);}catch(e){if(g===generation){if(!$("workbook-panel").classList.contains("hidden"))bookTell(e.message);else tell(e.message);}}finally{busy=false;button.disabled=button.id==="download-answer"&&!submissions.has(q())||button.id==="upload-answer"&&submissions.has(q());}}
@@ -55,7 +57,7 @@ async function loadOverview(g,force){
   if(!Array.isArray(data.submissions))throw Error("پاسخ سامانه ناقص است.");
   if(typeof data.html==="string")bookSource=prepareWorkbook(data.html);
   if(!bookSource)throw Error("دفترچه دریافت نشد.");
-  submissions=new Map(data.submissions.map(x=>[String(x.questionId),x]));overviewReady=true;ranking=validRanking(data.ranking);refreshProgress();
+  submissions=new Map(data.submissions.map(x=>[String(x.questionId),x]));overviewReady=true;ranking=validRanking(data.ranking);assessments=data.assessments??null;refreshProgress();
  })();
  overviewFlight=flight;
  try{await flight;}finally{if(overviewFlight===flight)overviewFlight=null;}
