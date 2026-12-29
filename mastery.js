@@ -1,5 +1,5 @@
 export const CHAPTERS=[{name:"فصل ۱ — مدل‌سازی ریاضی",start:1,end:7,color:"#5484c1"},{name:"فصل ۲ — معادلات دیفرانسیل معمولی",start:8,end:29,color:"#3e9b86"},{name:"فصل ۳ — حل سری و توابع خاص",start:30,end:36,color:"#9274be"},{name:"فصل ۴ — توابع انتگرالی",start:37,end:41,color:"#c79b42"},{name:"فصل ۵ — معادلات دیفرانسیل جزئی",start:42,end:60,color:"#c7777d"}];
-export function computeMastery(students,{threshold=80,coverage=50,maxScore=10}={}){
+export function computeMastery(students,{threshold=80,coverage=50,maxScore=100}={}){
  if(!Array.isArray(students)||!Number.isFinite(maxScore)||maxScore<=0||![70,80,90].includes(threshold)||![50,75,100].includes(coverage))throw Error("Invalid mastery settings");
  return CHAPTERS.map(ch=>{const questions=ch.end-ch.start+1,minGraded=Math.ceil(questions*coverage/100);let mastered=0,needs=0,unknown=0;
  for(const s of students){const scores=new Map();for(const a of Array.isArray(s.answers)?s.answers:[]){const q=Number(a.question_id),v=a.score;if(!Number.isInteger(q)||q<ch.start||q>ch.end||a.review_status!=="graded"||v==null||(typeof v!=="number"&&typeof v!=="string")||(typeof v==="string"&&!v.trim()))continue;const score=Number(v);if(Number.isFinite(score)&&score>=0&&score<=maxScore)scores.set(q,score);}
