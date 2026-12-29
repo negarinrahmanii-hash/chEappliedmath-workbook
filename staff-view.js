@@ -1,4 +1,5 @@
-import {exportGradebook} from "./grade-export.js?v=20261229-assessment1";
+import {mountMastery} from "./mastery.js?v=20261229-mastery2";
+import {exportGradebook} from "./grade-export.js?v=20261229-mastery2";
 import {renderWorkbook} from "./workbook-view.js?v=20261229-unified1";
 export function mountStaff(root,client,initialProfile,onExit,pilot){
 const $=id=>root.querySelector("#"+id);
@@ -7,9 +8,9 @@ const say=t=>{$("status").textContent=t;$("status").hidden=!t;};
 const states={pending:"در انتظار تصحیح",graded:"تصحیح‌شده",revision:"نیازمند اصلاح",missing:"ارسال‌نشده"};
 let profile=initialProfile,students=[],queue=[],active=null,book="",rubricSaved="",busy=false,preview=null,previewURL="",aiReview=false,pilotMode=pilot;
 const q=()=>$("question").value;
-function display(name){for(const id of ["matrix-panel","book-panel","grading-panel"])$(id).hidden=id!==name;}
+function display(name){for(const id of ["matrix-panel","book-panel","grading-panel","mastery-panel"])$(id).hidden=id!==name;}
 function revoke(){if(previewURL)URL.revokeObjectURL(previewURL);previewURL="";preview=null;$("preview").replaceChildren();}
-function reset(){profile=null;students=[];queue=[];active=null;book="";rubricSaved="";aiReview=false;revoke();for(const id of ["matrix-body","details","queue","book-content","question-content","stats"])$(id).replaceChildren();for(const id of ["rubric","score","feedback","ai","current","new"])$(id).value="";$("dashboard").hidden=true;}
+function reset(){mastery.dispose();profile=null;students=[];queue=[];active=null;book="";rubricSaved="";aiReview=false;revoke();for(const id of ["matrix-body","details","queue","book-content","question-content","stats"])$(id).replaceChildren();for(const id of ["rubric","score","feedback","ai","current","new"])$(id).value="";$("dashboard").hidden=true;}
 async function task(fn){if(busy)return;busy=true;try{await fn();}catch(e){say(e.message);}finally{busy=false;updateButtons();}}
 function updateButtons(){const admin=profile?.role==="admin",ready=admin&&!!active?.version&&!busy;
  for(const id of ["save","save-next","revision","copy-prompt","apply-ai"])$(id).disabled=!ready;
@@ -20,18 +21,18 @@ function fileBlob(r){if(typeof r.fileBase64!=="string"||r.fileBase64.length>4*Ma
 function download(blob,name){const url=URL.createObjectURL(new Blob([blob],{type:"application/octet-stream"}));const a=el("a");a.href=url;a.download=String(name||"answer").replace(/[\u0000-\u001f\u007f/\\]/g,"_").slice(0,120);document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);}
 function stat(v,t){const n=el("div",null,"stat");n.append(el("strong",v),el("span",t));return n;}
 function matrix(){
- const header=el("tr");for(const t of ["دانشجو","ارسال‌شده","میانگین مسائل","حضور TA","غیبت TA","نمره حضور","کوییز","امتیازی",...Array.from({length:60},(_,i)=>"Q"+(i+1))])header.append(el("th",t));$("matrix-head").replaceChildren(header);
+ const header=el("tr");for(const t of ["دانشجو","ارسال‌شده","میانگین مسائل","نمره حضور TA","کوییز","امتیازی",...Array.from({length:60},(_,i)=>"Q"+(i+1))])header.append(el("th",t));$("matrix-head").replaceChildren(header);
  const query=$("search").value.trim().toLowerCase(),body=$("matrix-body");body.replaceChildren();
  for(const s of students){
   if(!(s.first_name+" "+s.last_name+" "+s.student_number).toLowerCase().includes(query))continue;
   const tr=el("tr"),td=el("td"),btn=el("button",s.first_name+" "+s.last_name,"secondary");btn.type="button";btn.addEventListener("click",()=>task(()=>detail(s)));td.append(btn,el("div",s.student_number,"small muted"));tr.append(td);
   const a=s.answers||[],graded=a.filter(x=>x.review_status==="graded"&&x.score!=null),mean=graded.length?(graded.reduce((v,x)=>v+Number(x.score),0)/graded.length).toFixed(2):"—";
-  tr.append(el("td",a.length),el("td",mean));for(const v of ["present","absent","attendanceScore","quizScore","bonusScore"].map(k=>s.assessments?.[k]??"—"))tr.append(el("td",v));
+  tr.append(el("td",a.length),el("td",mean));for(const v of ["attendanceScore","quizScore","bonusScore"].map(k=>s.assessments?.[k]??"—"))tr.append(el("td",v));
   const map=new Map(a.map(x=>[String(x.question_id),x]));for(let i=1;i<=60;i++){const x=map.get(String(i)),cell=el("td",!x?"—":x.review_status==="graded"?x.score:x.review_status==="revision"?"اصلاح":"…","grade-cell");if(x)cell.title=states[x.review_status]||"";tr.append(cell);}body.append(tr);
  }
  const all=students.flatMap(s=>s.answers||[]);$("stats").replaceChildren(stat(students.length,"دانشجو"),stat(all.length,"پاسخ ثبت‌شده"),stat(all.filter(x=>x.review_status==="graded").length,"تصحیح‌شده"),stat(all.filter(x=>x.review_status==="pending").length,"در انتظار تصحیح"));
 }
-async function loadMatrix(){const data=await client.request("gradebook");if(!Array.isArray(data.students)||data.students.some(s=>(["TEST-WORKBOOK-A","TEST-WORKBOOK-B"].includes(s.student_number))!==pilotMode))throw Error("داده خارج از محدوده آزمایشی است.");students=data.students;matrix();}
+async function loadMatrix(){const data=await client.request("gradebook");if(!Array.isArray(data.students)||data.students.some(s=>(["TEST-WORKBOOK-A","TEST-WORKBOOK-B"].includes(s.student_number))!==pilotMode))throw Error("داده خارج از محدوده آزمایشی است.");students=data.students;matrix();mastery.setData(students);return students;}
 async function detail(s){
  $("detail-title").textContent="پاسخ‌های "+s.first_name+" "+s.last_name;$("details").replaceChildren(el("p","در حال دریافت…"));
  const d=await client.request("submissions-list",{studentNumber:s.student_number});const list=$("details");list.replaceChildren();
@@ -89,6 +90,9 @@ $("change-form").addEventListener("submit",e=>{e.preventDefault();task(async()=>
 $("search").addEventListener("input",matrix);
 $("export").addEventListener("click",()=>task(async()=>{if(profile){await loadMatrix();exportCSV();}}));
 $("reload").addEventListener("click",()=>task(async()=>{await loadMatrix();say("گزارش تازه شد.");}));
+const mastery=mountMastery($("mastery-panel"),{refresh:async()=>{if(busy||!profile)return;busy=true;try{return await loadMatrix();}finally{busy=false;updateButtons();}}});
+$("show-mastery").addEventListener("click",()=>task(async()=>{if(!confirmDiscard())return;display("mastery-panel");await loadMatrix();}));
+$("mastery-back").addEventListener("click",()=>{if(!busy)display("matrix-panel");});
 $("show-matrix").addEventListener("click",()=>task(async()=>{if(!confirmDiscard())return;display("matrix-panel");await loadMatrix();}));
 $("show-book").addEventListener("click",()=>task(async()=>{if(!confirmDiscard())return;await bookView();}));
 $("chapter").addEventListener("change",()=>task(bookView));
