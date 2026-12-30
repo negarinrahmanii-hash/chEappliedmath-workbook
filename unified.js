@@ -1,6 +1,6 @@
 import {createCourseClient} from "./unified-client.js?v=20261229-unified1";
 import {mountStudent} from "./student-view.js?v=20261229-release1";
-import {mountStaff} from "./staff-view.js?v=20261229-release1";
+import {mountStaff} from "./staff-view.js?v=20261230-ta-rank-view1";
 import {mountProfessor} from "./professor-view.js?v=20261229-release1";
 let PILOT_ONLY=true;
 const anonKey="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZxeXV4cXVncnZoZ2FtcnluY3hkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg0NzE3NTIsImV4cCI6MjExNDA0Nzc1Mn0.Z1LXhCROOEJcImyCsLCmLE9IoIbYO2MgZQGKV5HVScU";
